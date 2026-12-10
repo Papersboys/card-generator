@@ -16,6 +16,16 @@ Payment method selection shows the nickname saved in Link, followed by the card 
 
 Click outside the menu-bar panel or press Esc to close it. Reopening preserves the creation form during the current app session; displayed card credentials are cleared when closed.
 
+## Latest release: v2.15.1
+
+[v2.15.1](https://github.com/Papersboys/card-generator/releases/tag/v2.15.1) adds failure diagnostics to request details and local MCP responses.
+
+To inspect a failed request in the app, open **Requests**, enable **Include history**, select the request, and choose **Show card information**. When Link supplies diagnostic fields, the details include **Failure diagnostics**. This view can display card information for approved requests; close the panel to clear displayed credentials.
+
+For AI tools, `link_card_get_request` now returns `failure_diagnostics` with available failure codes and messages, plus `available_response_fields` listing the API response field names. Nested diagnostic output uses an allowlist to exclude card and token fields. A failed status or empty diagnostics does not establish the cause: Link may omit a reason.
+
+After replacing the app, macOS may ask you to authorize Keychain access to the saved login. Complete that system prompt yourself. **Local MCP** must be enabled again after each app restart. This update does not retry payments or change Link approval requirements.
+
 ## Download: App or CLI
 
 | Version | Download | Requirements |
@@ -202,7 +212,6 @@ Duplicate account protection (v2.9.1): after Link authorization returns the iden
 
 All views remain isolated to the selected Link account. Transaction data stays in memory and is cleared on logout/session invalidation; it is not included in local error logs. Implementations follow the official stripe/link-cli SDK resources. Offline tests cover APIs and state transitions; no live permission grants, financial reads, or wallet updates were performed during development verification.
 
-
 ## Recurring payment requests
 
 In Create, enter the payment method, merchant, amount and item, then choose Payment frequency. One-time is the default; day, week, month and year support an interval count (for example every 1 month or every 2 weeks). The generated context, confirmation and request list show the schedule. Enter amounts in the selected currency's minor units; check the amount, merchant, schedule and final terms on Link's approval page.
@@ -210,7 +219,6 @@ In Create, enter the payment method, merchant, amount and item, then choose Paym
 Open the approval link after creation and approve in Link. Account/client support and recurrence rules are determined by Link; failures appear in the error banner. Review status and cancel eligible requests in the request list. The app does not schedule requests or initiate charges itself. Manage merchant subscriptions separately: canceling a Link request does not cancel a merchant subscription.
 
 Developer validation uses mocked APIs for all four intervals, one-time requests and invalid counts. No real recurring payment was created.
-
 
 ## Merchant templates, subscriptions and status notifications (2.12.0)
 
@@ -237,7 +245,6 @@ Notifications exclude merchants, amounts, accounts, card numbers and CVCs. Turni
 
 Offline mock regressions and app compilation were verified. No real payments or wallet changes were made, and system notification delivery has not been tested live.
 
-
 ## Safari card autofill (2.13.0)
 
 Choose Fill in Safari… in the card panel, review the payment website, and confirm filling. This uses macOS Safari automation without a browser extension, CLI, Node.js or local server.
@@ -262,7 +269,6 @@ Common card-number, CVC, combined/separate expiry, month/year selects and explic
 Credentials travel to Safari in memory, never through files, the clipboard, shell arguments or error logs. Closing the panel clears card details and structured billing fields. Confirmation URLs come from Safari itself. Page scripts return only field types and fill results, not field values.
 
 DOM mock tests cover HTTPS/page-change checks, field formats, billing selection and credential cleanup. Safari permissions and real merchant checkout filling have not been tested live. Running the app needs no Node.js; developers need Node.js 18+ for the DOM regressions in `./test.sh`.
-
 
 ## Limit alerts and request search/filtering (2.14.0)
 
@@ -342,7 +348,3 @@ Public [ai-catalog.json](ai-catalog.json), [SKILL.md](agent/skills/link-card/SKI
 No TCP listener or public HTTP endpoint exists. The socket is `~/Library/Application Support/LinkCard/mcp.sock`, with directory 700/socket 600 and peer-UID checks. **Any process running as your macOS user can call the opt-in interface**, not just a particular AI client. Disabling rejects new calls but cannot undo a mutation already sent to Link. Quitting the App makes calls unavailable. Do not expose the socket publicly or give an AI API keys, login tokens or full card credentials.
 
 Verified: offline API mocks, JSON-RPC initialization/tools/errors, private test-socket round trips, Skill validation and static catalog consistency. No live account reads or financial writes were performed; configured Codex/Claude clients have not been tested live. The standalone Agent binary targets Apple Silicon/macOS 13+ and remains ad-hoc signed, not Apple notarized.
-
-### v2.15.1 — Request failure diagnostics
-
-Request details and local MCP responses now include available failure codes and messages. Diagnostic output filters nested fields to exclude card credentials and tokens. MCP responses also list available response field names to help identify missing diagnostics. Link may omit a failure reason; this update does not recover reasons the API does not provide.
