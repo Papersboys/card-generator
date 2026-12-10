@@ -16,9 +16,9 @@ Payment method selection shows the nickname saved in Link, followed by the card 
 
 Click outside the menu-bar panel or press Esc to close it. Reopening preserves the creation form during the current app session; displayed card credentials are cleared when closed.
 
-## Latest release: v2.15.1
+## Latest release: v2.15.2
 
-[v2.15.1](https://github.com/Papersboys/card-generator/releases/tag/v2.15.1) adds failure diagnostics to request details and local MCP responses.
+Matching emails now appear once in the **Account** picker. Use **Sign-in session** to open requests created under another login for that account. Request diagnostics now include Link’s nested failure codes and recovery messages when available. [v2.15.2 release](https://github.com/Papersboys/card-generator/releases/tag/v2.15.2)
 
 To inspect a failed request in the app, open **Requests**, enable **Include history**, select the request, and choose **Show card information**. When Link supplies diagnostic fields, the details include **Failure diagnostics**. This view can display card information for approved requests; close the panel to clear displayed credentials.
 
@@ -201,7 +201,7 @@ Each account has its own Keychain token entry, API session, requests and spend l
 
 New linked-card artwork in the app icon, menu bar and header; grouped account controls; collapsible spend limits; icon navigation; card number, CVC and expiration grouped with individual Copy buttons; actionable empty states. Earlier screenshots illustrate the workflow rather than the current styling. Reproducible icon source: `scripts/draw-icon.swift`.
 
-Duplicate account protection (v2.9.1): after Link authorization returns the identity, Add account rejects an already-signed-in user, removes only the newly authorized local session, and returns to the existing account. User IDs are compared first, with normalized email as a fallback. Payment/request operations are blocked until the new identity is verified.
+Sign-ins with the same email appear once in the Account picker. Use **Sign-in session** to switch between their request histories, spend limits, and login states. **Log out** affects the selected session. Request and payment operations require a verified sign-in.
 
 ## Wallet tools (v2.10.0)
 

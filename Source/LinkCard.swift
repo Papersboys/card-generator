@@ -71,14 +71,21 @@ struct ContentView: View {
             }
             VStack(alignment:.leading,spacing:12) {
             HStack {
-                Picker(t("账户"),selection:Binding(get:{accounts.activeID},set:{accounts.select($0)})) {
-                    ForEach(Array(accounts.records.enumerated()),id:\.element.id) {index,record in
-                        Text(record.label.isEmpty ? t("账户")+" "+String(index+1) : record.label).tag(record.id)
+                Picker(t("账户"),selection:Binding(get:{accounts.activeGroup?.id ?? accounts.activeID},set:{accounts.selectGroup($0)})) {
+                    ForEach(Array(accounts.accountGroups.enumerated()),id:\.element.id) {index,group in
+                        Text(group.label.isEmpty ? t("账户")+" "+String(index+1) : group.label).tag(group.id)
                     }
                 }.disabled(!accounts.canSwitch)
                 Button {accounts.add()} label: {Label(t("添加账户"),systemImage:"person.badge.plus")}.disabled(!accounts.canSwitch)
             }
-            if !accounts.notice.isEmpty {Label(t(accounts.notice),systemImage:"person.crop.circle.badge.checkmark").font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)}
+            if let group = accounts.activeGroup, group.sessions.count > 1 {
+                Picker(t("登录会话"), selection: Binding(get: { accounts.activeID }, set: { accounts.select($0) })) {
+                    ForEach(Array(group.sessions.enumerated()), id: \.element.id) { index, session in
+                        Text(t("会话") + " " + String(index + 1)).tag(session.id)
+                    }
+                }.disabled(!accounts.canSwitch)
+                Text(t("同一账户的各登录会话可能显示不同的请求。")).font(.caption).foregroundStyle(.secondary)
+            }
             HStack(spacing:12) { if model.checkingAccount {
                 Text(t("正在检查登录…")).font(.caption).foregroundStyle(.secondary)
             } else if model.isSignedIn {

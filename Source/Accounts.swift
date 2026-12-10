@@ -6,15 +6,37 @@ struct AccountRecord:Codable,Identifiable {
     var label:String
     var userID:String?=nil
 }
+struct AccountGroup: Identifiable {
+    let id: String
+    let label: String
+    var sessions: [AccountRecord]
+
+    static func group(_ records: [AccountRecord]) -> [AccountGroup] {
+        var groups: [AccountGroup] = []
+        var groupIndices: [String: Int] = [:]
+        for record in records {
+            let email = record.label.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            let key = email.isEmpty ? "slot:" + record.id : "email:" + email
+            if let index = groupIndices[key] {
+                groups[index].sessions.append(record)
+            } else {
+                groupIndices[key] = groups.count
+                groups.append(AccountGroup(id: record.id, label: record.label, sessions: [record]))
+            }
+        }
+        return groups
+    }
+}
+
 @MainActor final class AccountManager:ObservableObject {
     private let persistAccounts:Bool
     private let makeModel:((String)->Model)?
     private var provisionalIDs=Set<String>()
-    @Published var notice=""
     private static let recordsKey="linkCardAccounts"
     private static let activeKey="linkCardActiveAccount"
     @Published var records:[AccountRecord]
     @Published private(set) var activeID:String
+    private var lastSelectedSession: [String: String] = [:]
     private var models:[String:Model]=[:]
     private var subscriptions:[String:AnyCancellable]=[:]
     var onSwitch:(()->Void)?
@@ -22,6 +44,16 @@ struct AccountRecord:Codable,Identifiable {
     var onNotification:((RequestEvent,AppLanguage)->Void)?
     func setNotifications(_ enabled:Bool) {statusNotifications=enabled;for model in models.values {model.setNotifications(enabled)}}
     var activeModel:Model {models[activeID]!}
+    var accountGroups: [AccountGroup] { AccountGroup.group(records) }
+    var activeGroup: AccountGroup? {
+        accountGroups.first { group in group.sessions.contains { $0.id == activeID } }
+    }
+
+    func selectGroup(_ id: String) {
+        guard let group = accountGroups.first(where: { $0.id == id }) else { return }
+        let remembered = group.sessions.first { $0.id == lastSelectedSession[id] }
+        select(remembered?.id ?? group.id)
+    }
     init(initialModel:Model?=nil,makeModel:((String)->Model)?=nil) {
         self.makeModel=makeModel
         persistAccounts=initialModel==nil
@@ -32,7 +64,7 @@ struct AccountRecord:Codable,Identifiable {
         records=restored
         let selected=UserDefaults.standard.string(forKey:Self.activeKey) ?? "link"
         activeID=restored.contains(where:{$0.id==selected}) ? selected : restored[0].id
-        provisionalIDs=Set(restored.filter{$0.id != "link" && $0.label.isEmpty}.map(\.id))
+        provisionalIDs=Set(restored.filter{$0.id != "link" && $0.label.isEmpty && ($0.userID ?? "").isEmpty}.map(\.id))
         for record in records {
             let model=initialModel ?? Model(api:record.id=="link" ? .shared : NativeLink(storageAccount:record.id))
             attach(model,id:record.id)
@@ -44,13 +76,13 @@ struct AccountRecord:Codable,Identifiable {
         model.setNotifications(statusNotifications)
         model.displayCredentials=false
         model.awaitingAccountAdmission=provisionalIDs.contains(id)
-        model.accountAdmission={[weak self,weak model] identity in
-            guard let self=self,let model=model else {return false}
-            return try await self.admit(identity,model:model,id:id)
+        model.accountAdmission = { [weak self, weak model] identity in
+            guard let self, let model else { return false }
+            return try self.admit(identity, model: model, id: id)
         }
         models[id]=model
         subscriptions[id]=model.$account.sink {[weak self] account in
-            guard let account=account,!account.email.isEmpty else {return}
+            guard let account else { return }
             Task {@MainActor [weak self] in
                 guard let self=self,let index=self.records.firstIndex(where:{$0.id==id}) else {return}
                 self.records[index].label=account.email
@@ -59,23 +91,13 @@ struct AccountRecord:Codable,Identifiable {
             }
         }
     }
-    private func admit(_ identity:SignedInAccount,model:Model,id:String) async throws -> Bool {
+    private func admit(_ identity:SignedInAccount,model:Model,id:String) throws -> Bool {
         guard provisionalIDs.contains(id) else {return true}
         guard !identity.id.isEmpty || !identity.email.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty else {throw LinkError(message:"无法确认账户身份，请重新登录。",requiresLogin:true)}
-        for record in records where record.id != id {
-            guard let existing=models[record.id] else {continue}
-            let otherID=existing.account?.id ?? record.userID ?? ""
-            let email=existing.account?.email ?? record.label
-            guard sameLinkAccount(id:identity.id,email:identity.email,otherID:otherID,otherEmail:email),await existing.api.hasSession() else {continue}
-            // Delete only the newly authorized slot. Never touch the existing session.
-            try await model.api.logout()
-            model.detail=[];model.requests=[];model.methods=[];model.spendLimits=nil
-            provisionalIDs.remove(id);records.removeAll{$0.id==id}
-            subscriptions.removeValue(forKey:id);models.removeValue(forKey:id)
-            if activeID==id {activeID=record.id;existing.detail=[];existing.displayCredentials=false;save();onSwitch?()}
-            else {save()}
-            notice="该账户已登录，已返回原账户。请在 Link 授权页面切换其他账户。"
-            return false
+        if let index = records.firstIndex(where: { $0.id == id }) {
+            records[index].label = identity.email
+            records[index].userID = identity.id.isEmpty ? nil : identity.id
+            save()
         }
         provisionalIDs.remove(id)
         model.awaitingAccountAdmission=false
@@ -90,7 +112,7 @@ struct AccountRecord:Codable,Identifiable {
     func model(_ id:String)->Model? {models[id]}
     func select(_ id:String) {
         guard id != activeID,models[id] != nil,canSwitch else {return}
-        notice=""
+        if let group = activeGroup { lastSelectedSession[group.id] = activeID }
         activeModel.displayCredentials=false;activeModel.detail=[]
         activeID=id;save();onSwitch?()
     }

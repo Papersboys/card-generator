@@ -9,7 +9,7 @@
       "identifier": "https://papersboys.github.io/card-generator/agent/skills/link-card",
       "displayName": "Link Card Skill",
       "type": "application/agent-skills+md",
-      "version": "2.15.1",
+      "version": "2.15.2",
       "url": "https://papersboys.github.io/card-generator/agent/skills/link-card/SKILL.md",
       "description": "User-reviewed Link wallet spend requests through local MCP; no PAN/CVC access.",
       "tags": [
@@ -22,7 +22,7 @@
       "identifier": "https://papersboys.github.io/card-generator/agent/mcp",
       "displayName": "Link Card local MCP configuration",
       "type": "application/vnd.link-card.mcp-config+json",
-      "version": "2.15.1",
+      "version": "2.15.2",
       "url": "https://papersboys.github.io/card-generator/agent/mcp-config.json",
       "description": "Manual stdio connection configuration. Requires an installed, signed-in running App with Local MCP enabled. This is a vendor-specific config, not an A2A or standardized MCP Server Card.",
       "tags": [

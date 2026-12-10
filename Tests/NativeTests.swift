@@ -222,9 +222,9 @@ final class MockProtocol:URLProtocol {
         precondition(mcpRead["isError"] as? Bool==false && !MockProtocol.calls.last!.url!.absoluteString.contains("include=card"))
         let serializedMCP=String(data:try JSONSerialization.data(withJSONObject:mcpRead),encoding:.utf8)!
         precondition(!serializedMCP.contains("MOCK_NUMBER") && !serializedMCP.contains("MOCK_CVC"))
-        let diagnostics=MCPBridge.failureDiagnostics(["error":["code":"blocked","message":"Cannot issue card","card":["number":"SECRET_PAN"],"access_token":"SECRET_TOKEN"],"failure_reason":"billing details"])
+        let diagnostics=MCPBridge.failureDiagnostics(["error":["code":"blocked","message":"Cannot issue card","card":["number":"SECRET_PAN"],"access_token":"SECRET_TOKEN"],"failure_reason":"billing details","status_details":["failed":["next_action":["display_message":"Verify identity","action_url":"SECRET_URL"]]]])
         let diagnosticJSON=String(decoding:try JSONSerialization.data(withJSONObject:diagnostics),as:UTF8.self)
-        assert(diagnosticJSON.contains("blocked") && diagnosticJSON.contains("billing details") && !diagnosticJSON.contains("SECRET"))
+        assert(diagnosticJSON.contains("blocked") && diagnosticJSON.contains("billing details") && diagnosticJSON.contains("Verify identity") && !diagnosticJSON.contains("SECRET"))
         let redacted=MCPBridge.metadata(["id":"lsrq_mock","status":"pending_approval","card":["number":"SECRET_PAN","cvc":"SECRET_CVC"],"access_token":"SECRET_TOKEN","_next":["command":"evil"],"approval_url":"https://evil.example/approve","payment_history":[["outcome":"success","secret":"SECRET_HISTORY"]]])
         let safeText=String(data:try JSONSerialization.data(withJSONObject:redacted),encoding:.utf8)!
         precondition(!safeText.contains("SECRET") && redacted["approval_url"]==nil && redacted["_next"]==nil)
@@ -299,16 +299,28 @@ final class MockProtocol:URLProtocol {
         duplicate.loadMethods()
         precondition(MockProtocol.calls.count==beforeAdmission)
         await duplicate.refreshAccount()
-        precondition(manager.records.count==1 && manager.activeModel===original && manager.notice.contains("已登录"))
-        let duplicateSession=await duplicate.api.hasSession();precondition(!duplicateSession)
+        precondition(manager.records.count==2 && manager.activeModel===duplicate)
+        precondition(manager.accountGroups.count==1 && manager.activeGroup?.sessions.count==2)
+        let duplicateSession=await duplicate.api.hasSession();precondition(duplicateSession)
         let originalSession=await original.api.hasSession();precondition(originalSession)
         manager.add(startLogin:false)
         let distinct=manager.activeModel
         MockProtocol.profileID="user_distinct";MockProtocol.profileEmail="other@example.com"
         await distinct.refreshAccount()
-        precondition(manager.records.count==2 && manager.activeModel===distinct && distinct.isSignedIn && !distinct.awaitingAccountAdmission)
+        precondition(manager.records.count==3 && manager.accountGroups.count==2 && manager.activeModel===distinct && distinct.isSignedIn && !distinct.awaitingAccountAdmission)
         MockProtocol.profileID="user_mock";MockProtocol.profileEmail="example@example.com"
-        print("PASS: duplicate account admission is rejected, temporary session removed, original preserved; distinct users accepted; unverified operations blocked")
+        manager.selectGroup("link")
+        precondition(manager.activeModel===duplicate)
+        manager.select("link")
+        precondition(manager.activeModel===original)
+        let restoredGroups = AccountGroup.group([
+            AccountRecord(id: "first", label: " A@example.com "),
+            AccountRecord(id: "second", label: "a@example.com"),
+            AccountRecord(id: "third", label: "b@example.com"),
+            AccountRecord(id: "unverified", label: "")
+        ])
+        precondition(restoredGroups.map { $0.sessions.map(\.id) } == [["first", "second"], ["third"], ["unverified"]])
+        print("PASS: duplicate account emails group across saved and new sessions; both sessions remain selectable")
         precondition(VerificationInfo(["agent_wallet_step_up":["status":"identity_verification","action_url":"https://app.link.com/finish_setup"]]).actionURL != nil)
         precondition(VerificationInfo(["agent_wallet_step_up":["status":"pending","action_url":"https://app.link.com.evil.example/verify"]]).actionURL == nil)
         let tools=Model(api:api)

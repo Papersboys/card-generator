@@ -162,14 +162,14 @@ final class LocalMCPListener {
     }
     // Only diagnostic leaves are exported; credentials and arbitrary nested data stay private.
     static func failureDiagnostics(_ raw:[String:Any])->[String:Any] {
-        let leaves:Set<String>=["code","message","reason","type","decline_code","failure_code","failure_reason","decline_reason","error_code","error_message","status","outcome"]
+        let leaves:Set<String>=["code","message","reason","type","decline_code","failure_code","failure_reason","decline_reason","error_code","error_message","status","outcome","display_message","resolution"]
         func clean(_ value:Any,depth:Int=0)->Any? {
-            guard depth<4 else {return nil}
+            guard depth<5 else {return nil}
             if let text=value as? String {return String(text.prefix(2000))}
             if let rows=value as? [Any] {let result=rows.prefix(20).compactMap{clean($0,depth:depth+1)};return result.isEmpty ? nil : result}
             if let fields=value as? [String:Any] {
                 var result:[String:Any]=[:]
-                for (key,item) in fields where leaves.contains(key) || ["error","failure","details","last_error"].contains(key) {
+                for (key,item) in fields where leaves.contains(key) || ["error","failure","failed","requires_action","next_action","details","last_error"].contains(key) {
                     if let safe=clean(item,depth:depth+1) {result[key]=safe}
                 }
                 return result.isEmpty ? nil : result
