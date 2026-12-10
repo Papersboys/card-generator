@@ -222,6 +222,9 @@ final class MockProtocol:URLProtocol {
         precondition(mcpRead["isError"] as? Bool==false && !MockProtocol.calls.last!.url!.absoluteString.contains("include=card"))
         let serializedMCP=String(data:try JSONSerialization.data(withJSONObject:mcpRead),encoding:.utf8)!
         precondition(!serializedMCP.contains("MOCK_NUMBER") && !serializedMCP.contains("MOCK_CVC"))
+        let diagnostics=MCPBridge.failureDiagnostics(["error":["code":"blocked","message":"Cannot issue card","card":["number":"SECRET_PAN"],"access_token":"SECRET_TOKEN"],"failure_reason":"billing details"])
+        let diagnosticJSON=String(decoding:try JSONSerialization.data(withJSONObject:diagnostics),as:UTF8.self)
+        assert(diagnosticJSON.contains("blocked") && diagnosticJSON.contains("billing details") && !diagnosticJSON.contains("SECRET"))
         let redacted=MCPBridge.metadata(["id":"lsrq_mock","status":"pending_approval","card":["number":"SECRET_PAN","cvc":"SECRET_CVC"],"access_token":"SECRET_TOKEN","_next":["command":"evil"],"approval_url":"https://evil.example/approve","payment_history":[["outcome":"success","secret":"SECRET_HISTORY"]]])
         let safeText=String(data:try JSONSerialization.data(withJSONObject:redacted),encoding:.utf8)!
         precondition(!safeText.contains("SECRET") && redacted["approval_url"]==nil && redacted["_next"]==nil)

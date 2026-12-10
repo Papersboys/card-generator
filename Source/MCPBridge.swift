@@ -160,8 +160,32 @@ final class LocalMCPListener {
     static func row(_ value:Any,id:String?=nil) throws -> [String:Any] {
         guard let row=objects(value).first(where:{str($0,"id").hasPrefix("lsrq_") && (id==nil || str($0,"id")==id)}) else {throw MCPFailure(code:"invalid_request_response")};return row
     }
+    // Only diagnostic leaves are exported; credentials and arbitrary nested data stay private.
+    static func failureDiagnostics(_ raw:[String:Any])->[String:Any] {
+        let leaves:Set<String>=["code","message","reason","type","decline_code","failure_code","failure_reason","decline_reason","error_code","error_message","status","outcome"]
+        func clean(_ value:Any,depth:Int=0)->Any? {
+            guard depth<4 else {return nil}
+            if let text=value as? String {return String(text.prefix(2000))}
+            if let rows=value as? [Any] {let result=rows.prefix(20).compactMap{clean($0,depth:depth+1)};return result.isEmpty ? nil : result}
+            if let fields=value as? [String:Any] {
+                var result:[String:Any]=[:]
+                for (key,item) in fields where leaves.contains(key) || ["error","failure","details","last_error"].contains(key) {
+                    if let safe=clean(item,depth:depth+1) {result[key]=safe}
+                }
+                return result.isEmpty ? nil : result
+            }
+            return nil
+        }
+        var result:[String:Any]=[:]
+        for key in ["error","last_error","failure","failure_reason","failure_code","decline_reason","decline_code","error_code","error_message","status_details","payment_status_details","failure_details"] {
+            if let value=raw[key],let safe=clean(value) {result[key]=safe}
+        }
+        return result
+    }
     static func metadata(_ raw:[String:Any],includeHistory:Bool=true)->[String:Any] {
         var result:[String:Any]=[:]
+        result["failure_diagnostics"]=failureDiagnostics(raw)
+        result["available_response_fields"]=raw.keys.sorted()
         for key in ["id","status","merchant_name","merchant_url","context","currency","created_at","updated_at"] {if let value=raw[key] as? String {result[key]=String(value.prefix(key=="context" ? 500 : key=="merchant_url" ? 512 : 200))}}
         for key in ["amount","expires_at"] {if let n=raw[key] as? NSNumber,CFGetTypeID(n) != CFBooleanGetTypeID() {result[key]=n}}
         if let schedule=RecurringSchedule.from(raw) {result["recurring"]=schedule.body}

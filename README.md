@@ -342,3 +342,7 @@ Public [ai-catalog.json](ai-catalog.json), [SKILL.md](agent/skills/link-card/SKI
 No TCP listener or public HTTP endpoint exists. The socket is `~/Library/Application Support/LinkCard/mcp.sock`, with directory 700/socket 600 and peer-UID checks. **Any process running as your macOS user can call the opt-in interface**, not just a particular AI client. Disabling rejects new calls but cannot undo a mutation already sent to Link. Quitting the App makes calls unavailable. Do not expose the socket publicly or give an AI API keys, login tokens or full card credentials.
 
 Verified: offline API mocks, JSON-RPC initialization/tools/errors, private test-socket round trips, Skill validation and static catalog consistency. No live account reads or financial writes were performed; configured Codex/Claude clients have not been tested live. The standalone Agent binary targets Apple Silicon/macOS 13+ and remains ad-hoc signed, not Apple notarized.
+
+### v2.15.1 — Request failure diagnostics
+
+Request details and local MCP responses now include available failure codes and messages. Diagnostic output filters nested fields to exclude card credentials and tokens. MCP responses also list available response field names to help identify missing diagnostics. Link may omit a failure reason; this update does not recover reasons the API does not provide.

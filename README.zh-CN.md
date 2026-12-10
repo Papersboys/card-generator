@@ -342,3 +342,7 @@ Skill 会指导 AI 选择账户、核对商家和金额、使用幂等键、展�
 接口不监听 TCP，不提供公网 HTTP。socket 位于 `~/Library/Application Support/LinkCard/mcp.sock`，目录权限 700、socket 600，并校验同一用户 UID。**开启后，该 macOS 用户的任何进程都能调用接口，不仅限于某个 AI 客户端。** 关闭后拒绝新请求，不能撤回已发送到 Link 的操作；退出 App 后调用失败。不要将 socket 转发到公网，也不需要向 AI 提供 API Key、登录令牌、完整卡信息。
 
 已验证：离线 API 模拟、JSON-RPC 初始化／工具列表／错误处理、真实私有测试 socket 往返、Skill 格式和静态目录一致性。没有读取真实账户或执行真实付款，尚未在已配置的 Codex／Claude 客户端实测。独立 Agent 包的二进制为 Apple Silicon/macOS 13+，沿用项目的 ad-hoc 签名，未经过 Apple 公证。
+
+### v2.15.1 — 请求失败诊断
+
+请求详情和本地 MCP 响应现在会显示 API 提供的失败代码和说明。诊断信息仅保留允许的字段，不输出卡凭证或令牌。MCP 同时列出响应字段名称，便于排查缺失的诊断信息。如果 Link API 未提供失败原因，本次更新无法补出原因。

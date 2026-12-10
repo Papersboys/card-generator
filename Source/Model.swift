@@ -405,6 +405,10 @@ struct RequestItem: Identifiable {
         else { billing = address.map{String(describing:$0)} ?? "" }
         self.detail = [("Spend request ID",id),("Status",str(request,"status")),("Merchant",str(request,"merchant_name")),("Merchant URL",str(request,"merchant_url")),("Context",str(request,"context")),("Created at",str(request,"created_at")),("Card number",find(card,["number","card_number","pan"])),("CVC",find(card,["cvc","cvv","security_code"])),("Brand",find(card,["brand","network"]).isEmpty ? str(request,"card_brand") : find(card,["brand","network"])),("Expiration",month.isEmpty ? find(card,["expiration_date","expiry"]) : month+"/"+year),("Billing address",billing),("Request expiry",str(request,"expires_at")),("Valid until",find(card,["valid_until","expires_at"]))]
 
+        let diagnostics=MCPBridge.failureDiagnostics(request)
+        if !diagnostics.isEmpty,let data=try? JSONSerialization.data(withJSONObject:diagnostics,options:[.prettyPrinted,.sortedKeys]),let text=String(data:data,encoding:.utf8) {
+            self.detail.append(("Failure diagnostics",text))
+        }
         billingFields=[:]
         if let d=address as? [String:Any] {
             for (key,aliases) in [("line1",["line1","line_1"]),("line2",["line2","line_2"]),("city",["city","locality"]),("state",["state","administrative_area"]),("postal",["postal_code"]),("country",["country"]),("name",["name"])] {
